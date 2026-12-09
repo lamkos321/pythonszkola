@@ -1,0 +1,101 @@
+def oblicz(s, i=0):
+    def pomin():
+        nonlocal i
+        while i < len(s) and s[i] == ' ': i += 1
+
+    def expr():
+        nonlocal i
+        w = term()
+        pomin()
+        while i < len(s) and s[i] in '+-':
+            op = s[i]; i += 1
+            b = term()
+            w = w + b if op == '+' else w - b
+            pomin()
+        return w
+
+    def term():
+        nonlocal i
+        w = fact()
+        pomin()
+        while i < len(s) and s[i] in '*/':
+            op = s[i]; i += 1
+            b = fact()
+            if op == '/' and b == 0: raise ZeroDivisionError("przez zero")
+            w = w * b if op == '*' else w / b
+            pomin()
+        return w
+
+    def fact():
+        nonlocal i
+        pomin()
+        if i >= len(s): raise ValueError("koniec")
+        c = s[i]
+        if c == '(':
+            i += 1
+            w = expr()
+            pomin()
+            if i >= len(s) or s[i] != ')': raise ValueError("Brak nawiasu")
+            i += 1
+            return w
+        if c in '+-':
+            i += 1
+            return -fact() if c == '-' else fact()
+        if c.isdigit() or c == '.':
+            j = i
+            while i < len(s) and (s[i].isdigit() or s[i] == '.'): i += 1
+            txt = s[j:i]
+            if txt.count('.') > 1 or txt == '.': raise ValueError("Zła liczba " + txt)
+            return float(txt)
+        raise ValueError("Niedozwolony znak: " + c)
+
+    w = expr()
+    pomin()
+    if i != len(s): raise ValueError("Nadmiarowe znaki")
+    return w
+
+
+def na_onp(s):
+    s = s.replace(' ', '')
+    pri = {'+':1, '-':1, '*':2, '/':2}
+    out, st, poprz = [], [], None
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c.isdigit() or c == '.':
+            j = i
+            while j < len(s) and (s[j].isdigit() or s[j] == '.'): j += 1
+            out.append(s[i:j]); poprz = 'L'; i = j
+        elif c == '(':
+            st.append(c); poprz = c; i += 1
+        elif c == ')':
+            while st and st[-1] != '(': out.append(st.pop())
+            if not st: raise ValueError("Niedopasowany nawias")
+            st.pop(); poprz = c; i += 1
+        else:
+            un = poprz is None or poprz in pri or poprz == '('
+            if un and c in '+-':
+                out.append('0')
+                while st and st[-1] != '(' and pri.get(st[-1], 3) >= 3: out.append(st.pop())
+                st.append('u'+c)
+            else:
+                while st and st[-1] != '(' and pri.get(st[-1], 3 if st[-1].startswith('u') else 0) >= pri[c]:
+                    out.append(st.pop())
+                st.append(c)
+            poprz = c; i += 1
+    while st:
+        y = st.pop()
+        if y == '(': raise ValueError("Niedopasowany nawias")
+        out.append(y)
+    return out
+
+
+try:
+    s = input("Podaj wyrażenie: ")
+    if not s.strip(): raise ValueError("Puste wyrażenie")
+    w = oblicz(s)
+    onp = ' '.join('-' if x == 'u-' else '+' if x == 'u+' else x for x in na_onp(s))
+    print("Postać ONP:", onp)
+    print("Wynik:", int(w) if w == int(w) else w)
+except (ValueError, ZeroDivisionError) as e:
+    print("Błąd:", e)
